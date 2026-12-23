@@ -2,846 +2,163 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PicoRadar</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{
-  /* Layout: mapa arriba a todo lo ancho, panel con pestañas debajo; en escritorio, mapa a la izquierda y panel lateral. Un solo tema nocturno de consola de radio. */
-  --bg:#0b1220;
-  --panel:#111b2e;
-  --line:#22314d;
-  --ink:#dfe7f5;
-  --muted:#8193b2;
-  --balloon:#ffb547;
-  --sat:#5fd4ff;
-  --good:#5ee39a;
-  --warn:#ffb547;
-  --bad:#ff6b6b;
-  --land:#1a2a45;
-  --ocean:#0d1729;
-  --f-display:"Chakra Petch",system-ui,sans-serif;
-  --f-body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
-  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  color-scheme:dark;
-}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-body);-webkit-text-size-adjust:100%}
-button,input,select,textarea{font:inherit;color:inherit}
-a{color:var(--sat)}
-:focus-visible{outline:2px solid var(--sat);outline-offset:2px}
-.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
-
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.brand{display:flex;align-items:baseline;gap:10px}
-.brand h1{font:700 22px/1 var(--f-display);letter-spacing:.04em;margin:0}
-.brand h1 b{color:var(--balloon);font-weight:700}
-.brand h1 i{color:var(--sat);font-style:normal}
-.brand small{color:var(--muted);font-size:12px}
-.clocks{display:flex;gap:14px;align-items:baseline}
-.clock{display:flex;flex-direction:column;align-items:flex-end}
-.clock span{font:600 18px/1 var(--f-mono);font-variant-numeric:tabular-nums}
-.clock label{font-size:10px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
-
-main{display:grid;grid-template-columns:1fr;gap:0}
-@media (min-width:980px){
-  html,body{overflow:hidden}
-  main{grid-template-columns:minmax(0,1fr) 430px;height:calc(100% - 55px)}
-  #mapwrap{height:100%}
-  #side{height:100%;overflow:auto;border-left:1px solid var(--line)}
-}
-#mapwrap{position:relative;background:var(--ocean);overflow:hidden;min-height:300px;height:58vh;touch-action:none}
-@media (min-width:980px){#mapwrap{height:100%}}
-#map{display:block;width:100%;height:100%;cursor:grab}
-#map:active{cursor:grabbing}
-.land{fill:var(--land);stroke:#2c4166;stroke-width:.6;vector-effect:non-scaling-stroke}
-.grat{fill:none;stroke:#1a2944;stroke-width:.5;vector-effect:non-scaling-stroke}
-.night{fill:#000814;opacity:.42;pointer-events:none}
-.night2{fill:#000814;opacity:.25;pointer-events:none}
-.track{fill:none;stroke:var(--sat);stroke-width:1.4;stroke-dasharray:4 4;vector-effect:non-scaling-stroke;opacity:.8}
-.foot{fill:var(--sat);fill-opacity:.07;stroke:var(--sat);stroke-opacity:.6;stroke-width:1;vector-effect:non-scaling-stroke}
-.btrack{fill:none;stroke:var(--balloon);stroke-width:1.2;vector-effect:non-scaling-stroke;opacity:.7}
-.obs{fill:var(--good);stroke:#04110a;stroke-width:1.5;vector-effect:non-scaling-stroke}
-.obsring{fill:none;stroke:var(--good);stroke-opacity:.5;stroke-width:1;stroke-dasharray:2 3;vector-effect:non-scaling-stroke}
-.mk-b{fill:var(--balloon);stroke:#2a1800;stroke-width:1.2;vector-effect:non-scaling-stroke;cursor:pointer}
-.mk-b.stale{fill:#9a7a4a}
-.mk-s{fill:var(--sat);stroke:#00202c;stroke-width:1.2;vector-effect:non-scaling-stroke;cursor:pointer}
-.mk-s.sel{fill:#fff;stroke:var(--sat);stroke-width:2.5}
-.mk-s.up{fill:var(--good)}
-.lbl{font-family:var(--f-mono);fill:var(--ink);paint-order:stroke;stroke:#0b1220;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
-.lbl.b{fill:var(--balloon)}
-.lbl.s{fill:var(--sat)}
-.hit{fill:transparent;cursor:pointer}
-
-.legend{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
-.legend span{background:rgba(11,18,32,.82);border:1px solid var(--line);border-radius:999px;padding:3px 9px;font-size:12px;display:flex;align-items:center;gap:6px}
-.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
-.mapbtns{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.mapbtns button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:rgba(17,27,46,.92);font:600 18px/1 var(--f-mono);cursor:pointer}
-.mapbtns button:hover{border-color:var(--sat)}
-#card{position:absolute;left:10px;right:10px;bottom:10px;max-width:420px;background:rgba(17,27,46,.96);border:1px solid var(--line);border-left:4px solid var(--balloon);border-radius:10px;padding:10px 12px;display:none;box-shadow:0 8px 30px rgba(0,0,0,.4)}
-#card.sat{border-left-color:var(--sat)}
-#card.on{display:block}
-#card h3{margin:0 0 4px;font:600 17px/1.2 var(--f-display);display:flex;justify-content:space-between;gap:8px}
-#card .x{background:none;border:0;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:0 4px}
-#card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0;font-size:13px}
-#card dt{color:var(--muted)}
-#card dd{margin:0;font-family:var(--f-mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#mapnote{position:absolute;left:10px;bottom:10px;font-size:12px;color:var(--muted);background:rgba(11,18,32,.8);padding:3px 8px;border-radius:6px}
-
-#side{background:var(--panel)}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line)}
-.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 4px 9px;font:600 14px/1 var(--f-display);letter-spacing:.03em;color:var(--muted);cursor:pointer}
-.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--sat)}
-.tabs button .n{font:500 11px var(--f-mono);color:var(--muted);margin-left:4px}
-.pane{display:none;padding:14px 16px 28px}
-.pane.on{display:block}
-.pane h2{font:600 15px/1.2 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
-.pane h2:first-child{margin-top:0}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
-.tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-.tile b{display:block;font:600 22px/1.1 var(--f-mono);font-variant-numeric:tabular-nums}
-.tile span{font-size:11px;color:var(--muted);letter-spacing:.04em}
-.note{font-size:12.5px;color:var(--muted);margin:6px 0 10px;max-width:65ch}
-.note.warn{color:#ffd59a;border-left:3px solid var(--warn);padding-left:8px}
-
-.row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer;background:transparent;width:100%;text-align:left}
-.row:hover{border-color:#36507d}
-.row.sel{border-color:var(--sat);background:rgba(95,212,255,.06)}
-.row .t{font:600 15px/1.2 var(--f-mono);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.row .r{font:500 13px/1.2 var(--f-mono);font-variant-numeric:tabular-nums;text-align:right}
-.row .s{grid-column:1/-1;font-size:12.5px;color:var(--muted);font-family:var(--f-mono);overflow-wrap:anywhere}
-.pill{font:600 10.5px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:999px;border:1px solid currentColor}
-.p-wspr{color:var(--balloon)}
-.p-aprs{color:#c59bff}
-.p-4fsk{color:#ff8fb1}
-.p-fresh{color:var(--good)}
-.p-mid{color:var(--warn)}
-.p-old{color:var(--muted)}
-.p-up{color:var(--good);background:rgba(94,227,154,.1)}
-.p-fm{color:var(--sat)}
-.p-lin{color:#c59bff}
-.p-tlm{color:var(--muted)}
-.p-vis{color:#fff;background:rgba(255,255,255,.1)}
-
-.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
-.ctl label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
-input[type=text],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
-textarea{width:100%;min-height:90px;font:12px/1.4 var(--f-mono);resize:vertical}
-.btn{background:var(--sat);color:#04131b;border:0;border-radius:6px;padding:8px 12px;font:600 13px var(--f-body);cursor:pointer}
-.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-.btn:hover{filter:brightness(1.08)}
-.msg{font-size:12.5px;margin-top:6px;min-height:1em}
-.msg.ok{color:var(--good)}
-.msg.err{color:var(--bad)}
-
-.freq{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0 14px;background:var(--bg)}
-.freq h3{margin:0 0 6px;font:600 16px/1.2 var(--f-display);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.ftab{width:100%;border-collapse:collapse;font-size:13px}
-.ftab td{padding:3px 0;vertical-align:top}
-.ftab td:first-child{color:var(--muted);width:40%;padding-right:8px}
-.ftab td:last-child{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
-.big{font:600 20px/1.1 var(--f-mono);font-variant-numeric:tabular-nums}
-
-.pass{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;align-items:center}
-.pass .when{font:600 15px/1.1 var(--f-mono);font-variant-numeric:tabular-nums}
-.pass .when small{display:block;font:400 11px var(--f-body);color:var(--muted);margin-top:2px}
-.pass .who{font:600 14px var(--f-mono)}
-.pass .who small{display:block;font:400 12px var(--f-mono);color:var(--muted)}
-.elbar{width:56px;text-align:right}
-.elbar b{font:600 15px var(--f-mono)}
-.elbar i{display:block;height:4px;background:var(--line);border-radius:2px;margin-top:4px;overflow:hidden}
-.elbar i u{display:block;height:100%;background:var(--sat)}
-.pass.now{border-color:var(--good)}
-
-ul.links{list-style:none;padding:0;margin:0;display:grid;gap:6px}
-ul.links li{font-size:13.5px}
-ul.links li span{color:var(--muted)}
-.foot-src{font-size:11.5px;color:var(--muted);margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PicoRadar: picoglobos y satélites de radioaficionado en vivo</title>
+<meta name="description" content="Mapa en vivo de picoglobos y satélites de radioaficionado: pases, frecuencias con Doppler, vista del cielo y seguimiento de antena.">
+<meta name="theme-color" content="#0b1220">
+<meta property="og:title" content="PicoRadar">
+<meta property="og:description" content="Picoglobos y satélites de radioaficionado en vivo, con pases, Doppler y seguimiento de antena.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://unimakers-epse.github.io/picoradar/">
+<meta property="og:image" content="https://unimakers-epse.github.io/picoradar/img/compartir.jpg">
+<link rel="icon" href="img/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icono-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/app.js"></script>
 </head>
 <body>
-<header>
-  <div class="brand">
-    <h1><b>PICO</b><i>RADAR</i></h1>
-    <small>Picoglobos y satélites amateur</small>
-  </div>
-  <div class="clocks">
-    <div class="clock"><label>UTC</label><span id="utc">--:--:--</span></div>
-    <div class="clock"><label>Local</label><span id="loc">--:--:--</span></div>
-  </div>
+<header id="cabecera">
+  <h1><b>PICO</b><i>RADAR</i></h1>
+  <button id="enlace" type="button" title="Estado de los datos"><span class="luz"></span><span class="txt">Conectando…</span></button>
+  <div class="relojes"><span><small>UTC</small><time id="utc">--:--:--</time></span><span class="local"><small>Local</small><time id="loc">--:--:--</time></span></div>
 </header>
+
 <main>
-  <section id="mapwrap" aria-label="Mapa">
-    <svg id="map" role="img" aria-label="Mapa mundial con globos y satélites"></svg>
-    <div class="legend">
-      <span><i class="dot" style="background:var(--balloon)"></i>Globo</span>
-      <span><i class="dot" style="background:var(--sat)"></i>Satélite</span>
-      <span><i class="dot" style="background:var(--good)"></i>Tú / sat. sobre ti</span>
+  <section id="mapa" aria-label="Mapa">
+    <div class="vistas" role="group" aria-label="Tipo de mapa">
+      <button type="button" data-modo="plano">Plano</button><button type="button" data-modo="globo">Globo 3D</button>
     </div>
-    <div class="mapbtns">
-      <button id="zin" type="button" aria-label="Acercar">+</button>
-      <button id="zout" type="button" aria-label="Alejar">−</button>
-      <button id="zme" type="button" aria-label="Centrar en mi posición">◎</button>
-      <button id="zworld" type="button" aria-label="Ver el mundo entero">⤢</button>
+    <div class="mandos">
+      <button type="button" id="m-mas" aria-label="Acercar"></button>
+      <button type="button" id="m-menos" aria-label="Alejar"></button>
+      <button type="button" id="m-yo" aria-label="Ir a mi estación"></button>
+      <button type="button" id="m-mundo" aria-label="Ver el mundo entero"></button>
+      <button type="button" id="m-capas" aria-label="Capas del mapa" aria-expanded="false" aria-controls="capas"></button>
+      <button type="button" id="m-grande" aria-label="Ampliar el mapa" aria-pressed="false"></button>
     </div>
-    <div id="mapnote">Cargando mapa…</div>
-    <div id="card" role="dialog" aria-live="polite"></div>
+    <div id="capas" hidden></div>
+    <div id="tiempo">
+      <button type="button" id="t-abre" aria-expanded="false" aria-controls="t-barra">Adelantar la hora</button>
+      <div id="t-barra" hidden>
+        <input type="range" id="t-desliza" min="-360" max="1440" step="5" value="0" aria-label="Desplazamiento de la hora en minutos">
+        <output id="t-dice">Ahora</output>
+        <button type="button" id="t-ahora">Volver a ahora</button>
+      </div>
+    </div>
   </section>
 
-  <aside id="side">
-    <div class="tabs" role="tablist">
-      <button role="tab" id="t-globos" aria-selected="true" data-p="globos">Globos<span class="n" id="nb"></span></button>
-      <button role="tab" id="t-sats" aria-selected="false" data-p="sats">Satélites<span class="n" id="ns"></span></button>
-      <button role="tab" id="t-pases" aria-selected="false" data-p="pases">Pases</button>
-      <button role="tab" id="t-datos" aria-selected="false" data-p="datos">Datos</button>
+  <aside id="panel">
+    <div class="tabs" role="tablist" aria-label="Secciones">
+      <button role="tab" type="button" data-p="globos" id="tab-globos" aria-controls="p-globos">Globos</button>
+      <button role="tab" type="button" data-p="sats" id="tab-sats" aria-controls="p-sats">Satélites</button>
+      <button role="tab" type="button" data-p="pases" id="tab-pases" aria-controls="p-pases">Pases</button>
+      <button role="tab" type="button" data-p="cielo" id="tab-cielo" aria-controls="p-cielo">Cielo</button>
+      <button role="tab" type="button" data-p="ajustes" id="tab-ajustes" aria-controls="p-ajustes">Ajustes</button>
     </div>
+    <div id="cuerpo">
+      <section class="pane" id="p-globos" role="tabpanel" aria-labelledby="tab-globos">
+        <div id="g-ficha"></div>
+        <div class="cifras">
+          <div><b id="k-vuelo">–</b><span>en vuelo</span></div>
+          <div><b id="k-alt">–</b><span>altitud media</span></div>
+          <div><b id="k-lejos">–</b><span>el más cercano a ti</span></div>
+        </div>
+        <div class="filtro">
+          <input type="search" id="g-busca" placeholder="Buscar indicativo" aria-label="Buscar globo por indicativo" autocomplete="off" spellcheck="false">
+          <label class="caja"><input type="checkbox" id="g-bajos"> Mostrar también en tierra</label>
+        </div>
+        <div id="g-lista" class="lista"></div>
+        <details class="bloque" id="wspr">
+          <summary>Buscar mi globo WSPR (U4B, Traquito)</summary>
+          <p class="nota">Consulta wspr.live y descodifica la telemetría de 20 metros. Sin canal solo sale la cuadrícula de 4 caracteres.</p>
+          <form id="w-form">
+            <label>Indicativo<input type="text" id="w-call" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="EA1ABC" required></label>
+            <label>Canal<input type="number" id="w-canal" min="0" max="599" placeholder="0–599"></label>
+            <label>Días<select id="w-dias"><option>1</option><option selected>7</option><option>14</option><option>30</option></select></label>
+            <button class="btn">Buscar</button>
+          </form>
+          <div id="w-res" aria-live="polite"></div>
+        </details>
+      </section>
 
-    <div class="pane on" id="p-globos" role="tabpanel">
-      <div class="tiles">
-        <div class="tile"><b id="k-fly">0</b><span>EN VUELO</span></div>
-        <div class="tile"><b id="k-alt">–</b><span>ALT. MEDIA</span></div>
-        <div class="tile"><b id="k-wspr">0</b><span>VÍA WSPR</span></div>
-      </div>
-      <p class="note warn" id="snapnote"></p>
-      <div class="ctl">
-        <label><input type="checkbox" id="showlow"> Incluir estaciones bajas (&lt; 3000 m)</label>
-      </div>
-      <div id="blist"></div>
-    </div>
+      <section class="pane" id="p-sats" role="tabpanel" aria-labelledby="tab-sats">
+        <div id="s-ficha"></div>
+        <div class="grupos" data-grupos></div>
+        <input type="search" id="s-busca" placeholder="Buscar satélite por nombre o número NORAD" aria-label="Buscar satélite" autocomplete="off" spellcheck="false">
+        <div id="s-lista" class="lista"></div>
+      </section>
 
-    <div class="pane" id="p-sats" role="tabpanel">
-      <div id="freqbox"></div>
-      <h2>Todos los satélites</h2>
-      <p class="note">Posiciones calculadas en vivo con SGP4 en tu navegador. Az/El desde <span id="obslbl1" class="mono"></span>.</p>
-      <div id="slist"></div>
-    </div>
+      <section class="pane" id="p-pases" role="tabpanel" aria-labelledby="tab-pases">
+        <div class="grupos" data-grupos></div>
+        <div class="filtro">
+          <label>Elevación mínima<select id="pa-min"><option value="0">0°</option><option value="5">5°</option><option value="10" selected>10°</option><option value="20">20°</option><option value="30">30°</option><option value="45">45°</option></select></label>
+          <label>Satélite<select id="pa-sat"><option value="">Todos</option></select></label>
+        </div>
+        <form id="qso" class="filtro">
+          <label class="ancha">QSO con otra estación<input type="text" id="qso-loc" placeholder="Su locator, por ejemplo JO62qm" autocomplete="off" spellcheck="false"></label>
+          <button class="btn">Buscar</button>
+          <button class="btn hueco" type="button" id="qso-quita" hidden>Quitar</button>
+        </form>
+        <p class="nota" id="pa-info"></p>
+        <div id="pa-lista" class="lista"></div>
+      </section>
 
-    <div class="pane" id="p-pases" role="tabpanel">
-      <div class="ctl">
-        <label for="minel">Elevación mínima</label>
-        <select id="minel"><option value="0">0°</option><option value="10" selected>10°</option><option value="20">20°</option><option value="30">30°</option><option value="45">45°</option></select>
-        <label for="pfilter">Satélite</label>
-        <select id="pfilter"><option value="">Todos</option></select>
-      </div>
-      <p class="note">Próximas 24 h desde <span id="obslbl2" class="mono"></span>. Horas en tu zona local. «Visible» = ISS iluminada con cielo oscuro en tu posición.</p>
-      <div id="plist"></div>
-    </div>
+      <section class="pane" id="p-cielo" role="tabpanel" aria-labelledby="tab-cielo">
+        <div class="grupos" data-grupos></div>
+        <div id="c-polar"></div>
+        <p class="nota">Norte arriba y este a la derecha, como en un mapa. El centro es la vertical y el borde, el horizonte. La línea de cada satélite marca por dónde irá en los próximos 10 minutos.</p>
+        <h2>Ahora sobre ti</h2><div id="c-arriba" class="lista"></div>
+        <h2>Los siguientes en salir</h2><div id="c-prox" class="lista"></div>
+      </section>
 
-    <div class="pane" id="p-datos" role="tabpanel">
-      <h2>Tu estación</h2>
-      <div class="ctl">
-        <input type="text" id="obsin" placeholder="IN80dk o 40.42, -3.70" aria-label="Locator o coordenadas" style="flex:1;min-width:170px">
-        <button class="btn" id="obsset" type="button">Usar</button>
-      </div>
-      <p class="note">Locator Maidenhead (4 o 6 caracteres) o latitud, longitud en grados decimales. Se guarda en este navegador.</p>
-      <div class="msg" id="obsmsg"></div>
+      <section class="pane" id="p-ajustes" role="tabpanel" aria-labelledby="tab-ajustes">
+        <h2>Tu estación</h2>
+        <form id="est">
+          <label>Locator o coordenadas<input type="text" id="est-pos" placeholder="IN80dk o 40.42, -3.70" autocomplete="off" spellcheck="false"></label>
+          <label>Altitud (m)<input type="number" id="est-alt" min="-400" max="9000" step="1"></label>
+          <button class="btn">Guardar</button>
+          <button class="btn hueco" type="button" id="est-gps">Usar mi ubicación</button>
+        </form>
+        <p class="nota">Se guarda solo en este navegador.</p>
 
-      <h2>Actualizar globos (SondeHub)</h2>
-      <p class="note">El visor no puede descargar datos por sí solo. Abre <a href="https://api.v2.sondehub.org/amateur/telemetry?duration=3h" target="_blank" rel="noopener">api.v2.sondehub.org/amateur/telemetry?duration=3h</a> en otra pestaña, selecciona todo, copia y pégalo aquí. Verás las posiciones al momento y las trayectorias.</p>
-      <textarea id="shin" aria-label="JSON de SondeHub" placeholder='{"EA1ABC-11": {"2026-11-20T18:00:00Z": {"lat": …}}}'></textarea>
-      <div class="ctl" style="margin-top:6px"><button class="btn" id="shload" type="button">Cargar globos</button><button class="btn ghost" id="shreset" type="button">Volver a la instantánea</button></div>
-      <div class="msg" id="shmsg"></div>
+        <h2>Avisos de pase</h2>
+        <div class="filtro">
+          <label>Avisar antes<select id="av-min"><option value="1">1 min</option><option value="2">2 min</option><option value="5" selected>5 min</option><option value="10">10 min</option><option value="15">15 min</option></select></label>
+          <label class="caja"><input type="checkbox" id="av-son"> Con sonido</label>
+          <button class="btn hueco" type="button" id="av-prueba">Probar aviso</button>
+        </div>
+        <p class="nota">Pulsa la campana de un pase para activar su aviso. Solo suena si PicoRadar sigue abierto; para no depender de eso, guarda el pase en tu calendario.</p>
+        <div id="av-lista" class="lista"></div>
 
-      <h2>Actualizar TLE</h2>
-      <p class="note">Los elementos orbitales pierden precisión con los días. Pega TLE de <a href="https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&amp;FORMAT=tle" target="_blank" rel="noopener">CelesTrak (amateur)</a> o <a href="https://www.amsat.org/tle/current/nasabare.txt" target="_blank" rel="noopener">AMSAT</a>. Se comprueba la suma de control de cada línea; puedes añadir satélites nuevos.</p>
-      <textarea id="tlein" aria-label="TLE" placeholder="ISS (ZARYA)&#10;1 25544U 98067A ...&#10;2 25544  51.63 ..."></textarea>
-      <div class="ctl" style="margin-top:6px"><button class="btn" id="tleload" type="button">Cargar TLE</button><button class="btn ghost" id="tlereset" type="button">Volver a los TLE incluidos</button></div>
-      <div class="msg" id="tlemsg"></div>
-      <div id="dataage" class="note"></div>
+        <h2>Fuentes de datos</h2>
+        <div id="fuentes" class="lista"></div>
+        <button class="btn hueco" type="button" id="actualiza">Actualizar ahora</button>
 
-      <h2>Enlaces útiles</h2>
-      <ul class="links">
-        <li><a href="https://amateur.sondehub.org/" target="_blank" rel="noopener">SondeHub Amateur</a> <span>mapa de globos en vivo (APRS, Horus, WSPR)</span></li>
-        <li><a href="https://wspr.live/" target="_blank" rel="noopener">wspr.live</a> <span>base de datos WSPR consultable</span></li>
-        <li><a href="https://traquito.github.io/" target="_blank" rel="noopener">Traquito</a> <span>tracker WSPR y herramientas de canales</span></li>
-        <li><a href="https://lu7aa.org/" target="_blank" rel="noopener">LU7AA</a> <span>seguimiento de picoglobos WSPR</span></li>
-        <li><a href="https://www.amsat.org/status/" target="_blank" rel="noopener">AMSAT Live Status</a> <span>qué satélites funcionan hoy</span></li>
-        <li><a href="https://network.satnogs.org/" target="_blank" rel="noopener">SatNOGS</a> <span>observaciones y transmisores</span></li>
-        <li><a href="https://celestrak.org/" target="_blank" rel="noopener">CelesTrak</a> <span>elementos orbitales</span></li>
-      </ul>
-      <p class="foot-src">Instantánea de globos: SondeHub Amateur, ventana de 6 h hasta el 20‑11‑2026 18:17 UTC. TLE: AMSAT nasabare, época 18–19 nov 2026. Frecuencias de referencia; el estado de cada satélite cambia, compruébalo en AMSAT antes de transmitir.</p>
+        <details class="bloque">
+          <summary>Pegar elementos orbitales a mano</summary>
+          <p class="nota">Sirve el CSV o JSON de <a href="https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&amp;FORMAT=csv" target="_blank" rel="noopener">CelesTrak</a> y también los TLE clásicos. Se añaden a los que ya hay.</p>
+          <textarea id="man-gp" aria-label="Elementos orbitales"></textarea>
+          <button class="btn" type="button" id="man-gp-ok">Cargar</button> <button class="btn hueco" type="button" id="man-gp-no">Quitar los pegados</button>
+        </details>
+
+        <h2>Enlaces</h2>
+        <ul class="enlaces">
+          <li><a href="https://status.amsat.org/" target="_blank" rel="noopener">AMSAT Status</a> qué satélites se oyen hoy</li>
+          <li><a href="https://amateur.sondehub.org/" target="_blank" rel="noopener">SondeHub Amateur</a> mapa mundial de globos</li>
+          <li><a href="https://traquito.github.io/" target="_blank" rel="noopener">Traquito</a> tracker WSPR y mapa de canales</li>
+          <li><a href="https://network.satnogs.org/" target="_blank" rel="noopener">SatNOGS</a> red de estaciones y grabaciones</li>
+          <li><a href="https://www.ariss.org/current-status-of-iss-stations.html" target="_blank" rel="noopener">ARISS</a> estado de la radio de la ISS</li>
+        </ul>
+        <p class="nota fin">Datos: SondeHub Amateur, CelesTrak, AMSAT, SatNOGS DB (CC BY-SA 4.0), wspr.live y Open-Meteo (CC BY 4.0). Imagen de la Tierra: NASA Blue Marble; luces nocturnas a partir de GeoNames (CC BY 4.0); costas de Natural Earth. Comprueba siempre en AMSAT si un satélite está activo antes de transmitir.</p>
+      </section>
     </div>
   </aside>
 </main>
 
-<script>
-/* ===================== DATOS INCLUIDOS ===================== */
-const SNAP_TIME = "2026-11-20T18:20:00Z";
-const SNAP_BALLOONS = [
-["WF9DHS-247","2026-11-20T17:34:00Z",33.1875,-97.625,12540,"WF9DHS School Amateur Radio Club","uploader.sp0lnd.pl"],
-["WF9DHS-241","2026-11-20T18:02:00Z",31.645833,-95.625,12540,"WF9DHS School Amateur Radio Club","uploader.sp0lnd.pl"],
-["W7EEU-11","2026-11-20T18:15:17Z",46.3695,-110.111333,11956,"07 3.70 -6 11956 38","SondeHub APRS-IS Gateway"],
-["SP3IZN-4FSK","2026-11-20T17:07:44Z",52.38765,16.988546,76,"batt 3.37","Horus-GUI"],
-["SP0LND-6","2026-11-20T17:57:35Z",33.020667,-88.8915,14255,"P228S20F1O20M0","SondeHub APRS-IS Gateway"],
-["SP0LND-32","2026-11-20T14:54:00Z",42.5625,-14.375,14000,"Check QRZ page","SP0LND mission control"],
-["SP0LND-2","2026-11-20T16:22:52Z",42.977833,-11.857167,13973,"P0S16F1O15V0.0B2.97l3","SondeHub APRS-IS Gateway"],
-["SP0LND-14","2026-11-20T13:39:06Z",28.4655,-80.458667,14359,"P24S19F1O20V-0.0","SondeHub APRS-IS Gateway"],
-["LU2AJL-11","2026-11-20T15:30:07Z",-34.675,-58.480333,10,"RED-ARGENTINA NODO-SONDA","SondeHub APRS-IS Gateway"],
-["KJ6MEL-5","2026-11-20T17:22:00Z",54.354167,-83.708333,13680,"Flight #5","uploader.sp0lnd.pl"],
-["KI6DS-11","2026-11-20T12:40:45Z",28.8125,44.7915,14300,"12 Sats 4.10V 14300m -15C","SondeHub APRS-IS Gateway"],
-["KC3LBR-527","2026-11-20T18:09:01Z",38.604167,-110.125,12520,"launch oct 2026 chan 527","TWITS"],
-["K5FPS-11","2026-11-20T16:48:23Z",34.923667,-82.438,319,"StrTrk 1.68V 19C","SondeHub APRS-IS Gateway"],
-["IW5EIV-8","2026-11-20T18:17:03Z",43.723667,10.948667,27,"B=035/N1","SondeHub APRS-IS Gateway"],
-["IU2PLZ-1","2026-11-20T17:49:33Z",37.838167,12.7945,522,"RS-41 IU2PLZ Balloon Tracker","SondeHub APRS-IS Gateway"],
-["GOL6","2026-11-20T14:06:00Z",49.60417,-7.70833,12640,"SQ9GOL WSPR V=3.83 T=-11C","goltech-wspr2sondehub"],
-["GOL2","2026-11-20T17:22:00Z",33.22917,-36.20833,13300,"SQ9GOL WSPR HM13vf","goltech-wspr2sondehub"],
-["EOSSP-8","2026-11-20T18:08:15Z",20.729167,-70.208167,13240,"20 Sats 4.40V 13240m 27kt","SondeHub APRS-IS Gateway"],
-["EOSSP-4","2026-11-20T17:58:40Z",-57.9375,-124.375,13180,"25 Sats 4.10V 13180m 85kt","SondeHub APRS-IS Gateway"],
-["DO3GU-48","2026-11-20T17:21:19Z",25.0,-19.083333,14417,"H2 WSPR 7gr Pl-5gr","SondeHub APRS-IS Gateway"],
-["DL0HUT","2026-11-20T12:39:12Z",47.827667,10.727667,806,"DL0HUT on tour 7.3V","SondeHub APRS-IS Gateway"],
-["DG2GG-32","2026-11-20T14:46:00Z",42.354167,-52.958333,13540,"My First Jawbone Tracker","uploader.sp0lnd.pl"],
-["BSS55","2026-11-20T18:14:19Z",42.77083,-149.79167,13680,"","SM0ULC_WSPR_UPLOADER"],
-["BSS52","2026-11-20T17:44:19Z",34.89583,-61.375,13700,"Yokohama He FL=7gr PL=5.7gr WSPR 17m","SM0ULC_WSPR_UPLOADER"],
-["AG6NS-23","2026-11-20T18:08:40Z",-56.354,-3.625,12420,"12 Sats 5.30V 12420m -25C","SondeHub APRS-IS Gateway"],
-["AE4ZZ-30","2026-11-20T13:24:00Z",22.395833,23.541667,14360,"MidTN QRP#12","uploader.sp0lnd.pl"]
-];
-const TLE_TEXT = `ISS
-1 25544U 98067A   26323.20494996  .00013991  00000-0  25715-3 0  9995
-2 25544  51.6318 252.9634 0007402  42.1092 318.0465 15.49480324595789
-SO-50
-1 27607U 02058C   26322.56051427  .00001294  00000-0  16954-3 0  9996
-2 27607  64.5535  11.2572 0067640 233.9224 125.5606 14.83352466287350
-AO-91
-1 43017U 17073E   26323.15394514  .00010283  00000-0  42564-3 0  9999
-2 43017  97.4450 187.2020 0145196 151.8295 209.0891 15.14910700488831
-AO-27
-1 22825U 93061C   26323.15910592  .00000087  00000-0  49928-4 0  9997
-2 22825  98.6713  30.3726 0008491  13.2469 346.8936 14.30975811729166
-PO-101
-1 43678U 18084H   26323.32675429  .00002179  00000-0  17591-3 0  9998
-2 43678  98.1156 166.3599 0012204  23.2083 336.9689 15.00950087439483
-AO-123
-1 61781U 24199AY  26323.27320320  .00011989  00000-0  32307-3 0  9999
-2 61781  97.2740 190.5390 0014855 107.6046 252.6823 15.37858443157748
-LILACSAT-2
-1 40908U 15049K   26323.27049057  .00028597  00000-0  40061-3 0  9995
-2 40908  97.4455   6.3947 0007361  53.6800 306.5133 15.56721285619835
-AO-07
-1 07530U 74089B   26323.02232637 -.00000034  00000-0  79249-4 0  9997
-2 07530 101.9870 337.8645 0012191 194.8639 190.6985 12.53700618379924
-FO-29
-1 24278U 96046B   26322.98100012 -.00000019  00000-0  14511-4 0  9991
-2 24278  98.5101 150.5944 0350702  54.7789 308.5655 13.53281156494109
-RS-44
-1 44909U 19096E   26323.19249088  .00000008  00000-0 -19507-4 0  9993
-2 44909  82.5224 236.6916 0218084 141.7176 219.9638 12.79750009322177
-AO-73
-1 39444U 13066AE  26322.87858131  .00010572  00000-0  61994-3 0  9993
-2 39444  97.8477 297.9442 0036067  39.0567 321.3256 15.11406956703018
-JO-97
-1 43803U 18099AX  26323.14600121  .00029398  00000-0  77159-3 0  9999
-2 43803  97.3945  26.8654 0006490  77.9056 282.2916 15.38575112437418
-AO-95
-1 43770U 18099N   26323.13149315  .00015831  00000-0  55019-3 0  9992
-2 43770  97.4198  22.9563 0008687 149.4321 210.7428 15.29787625436886
-RS95S
-1 67291U 25313AV  26323.14354739  .00020116  00000-0  69022-3 0  9993
-2 67291  97.3793  37.0152 0008565 155.5595 204.6053 15.30153828 49652
-UMKA-1
-1 57172U 23091G   26323.29611464  .00007424  00000-0  32447-3 0  9996
-2 57172  97.4862  21.3794 0010785 301.7719  58.2466 15.22337625187592
-SONATE-2
-1 59112U 24043Q   26322.90412606  .00109082  00000-0  73896-3 0  9990
-2 59112  97.5617 124.5708 0004672 341.3483  18.7609 15.74667370152091`;
-
-/* Frecuencias de referencia (MHz). dl/ul = centro usado para Doppler. */
-const FREQ = {
- 25544:{mode:"FM",kind:"fm",lines:[["Voz / SSTV ↓","145.800 FM"],["APRS ↑↓","145.825 (AFSK 1200)"],["Repetidor ↑","145.990 FM · CTCSS 67.0"],["Repetidor ↓","437.800 FM"]],dl:437.800,ul:145.990,note:"La voz de la tripulación y el SSTV son ocasionales."},
- 27607:{mode:"FM",kind:"fm",lines:[["Subida ↑","145.850 FM · CTCSS 67.0"],["Bajada ↓","436.795 FM"]],dl:436.795,ul:145.850,note:"Tono 74.4 Hz arma el temporizador del repetidor."},
- 43017:{mode:"FM",kind:"fm",lines:[["Subida ↑","435.250 FM · CTCSS 67.0"],["Bajada ↓","145.960 FM"]],dl:145.960,ul:435.250,note:"Batería degradada: suele funcionar solo con el satélite al sol."},
- 22825:{mode:"FM",kind:"fm",lines:[["Subida ↑","145.850 FM"],["Bajada ↓","436.795 FM"]],dl:436.795,ul:145.850,note:"Horario de activación limitado."},
- 43678:{mode:"FM",kind:"fm",lines:[["Subida ↑","437.500 FM · CTCSS 141.3"],["Bajada ↓","145.900 FM"]],dl:145.900,ul:437.500,note:"Activaciones programadas; consulta el calendario de AMSAT."},
- 61781:{mode:"FM",kind:"fm",lines:[["Subida ↑","145.850 FM"],["Bajada ↓","435.400 FM"]],dl:435.400,ul:145.850,note:"ASRTU-1. Comprueba tono y estado en AMSAT."},
- 40908:{mode:"FM",kind:"fm",lines:[["Subida ↑","144.350 FM"],["Bajada ↓","437.200 FM"]],dl:437.200,ul:144.350,note:"Activación ocasional."},
- 7530:{mode:"Lineal",kind:"lin",lines:[["Modo B ↑","432.125–432.175 LSB"],["Modo B ↓","145.975–145.925 USB"],["Modo A ↑","145.850–145.950"],["Modo A ↓","29.400–29.500"]],dl:145.950,ul:432.150,note:"Funciona solo al sol; alterna entre modos A y B. El veterano de 1974."},
- 24278:{mode:"Lineal",kind:"lin",lines:[["Subida ↑","145.900–146.000 LSB"],["Bajada ↓","435.900–435.800 USB"]],dl:435.850,ul:145.950,note:"Transpondedor inversor; activaciones programadas."},
- 44909:{mode:"Lineal",kind:"lin",lines:[["Subida ↑","145.935–145.995 LSB"],["Bajada ↓","435.670–435.610 USB"],["Baliza","435.605 CW"]],dl:435.640,ul:145.965,note:"Órbita alta: pases largos y huella enorme, ideal para DX."},
- 39444:{mode:"Lineal",kind:"lin",lines:[["Subida ↑","435.130–435.150 LSB"],["Bajada ↓","145.950–145.970 USB"],["Telemetría","145.935 BPSK"]],dl:145.960,ul:435.140,note:"FUNcube-1. Transpondedor en eclipse y fines de semana."},
- 43803:{mode:"Lineal",kind:"lin",lines:[["Subida ↑","435.100–435.120 LSB"],["Bajada ↓","145.855–145.875 USB"]],dl:145.865,ul:435.110,note:"Estado incierto; compruébalo en AMSAT."},
- 43770:{mode:"TLM",kind:"tlm",lines:[["Estado","Receptor averiado"]],note:"Fox-1Cliff. Sin repetidor útil; se incluye para seguimiento."},
- 67291:{mode:"TLM",kind:"tlm",lines:[["Estado","Consulta SatNOGS"]],note:"Satélite reciente; frecuencias en SatNOGS DB."},
- 57172:{mode:"TLM",kind:"tlm",lines:[["Estado","Consulta SatNOGS"]],note:"Telemetría; frecuencias en SatNOGS DB."},
- 59112:{mode:"TLM",kind:"tlm",lines:[["Estado","Consulta SatNOGS"]],note:"Experimental; frecuencias en SatNOGS DB."}
-};
-
-/* ===================== UTILIDADES ===================== */
-const $ = s => document.querySelector(s);
-const RAD = Math.PI/180, DEG = 180/Math.PI, RE = 6378.137, C = 299792.458;
-const store = {
-  get(k){try{return JSON.parse(localStorage.getItem("picoradar."+k))}catch(e){return null}},
-  set(k,v){try{localStorage.setItem("picoradar."+k,JSON.stringify(v))}catch(e){}}
-};
-const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const pad = n => String(n).padStart(2,"0");
-const hms = d => pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())+":"+pad(d.getUTCSeconds());
-const lhm = d => d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
-const lday = d => {const t=new Date();const tm=new Date(t);tm.setDate(t.getDate()+1);
-  if(d.toDateString()===t.toDateString())return "hoy";
-  if(d.toDateString()===tm.toDateString())return "mañana";
-  return d.toLocaleDateString("es-ES",{weekday:"short",day:"numeric"});};
-function ago(ms){const m=Math.round(ms/60000);if(m<1)return"ahora";if(m<60)return"hace "+m+" min";const h=Math.floor(m/60);if(h<48)return"hace "+h+" h "+pad(m%60)+"m";return"hace "+Math.round(h/24)+" d";}
-function maiden(lat,lon){lon+=180;lat+=90;const A="ABCDEFGHIJKLMNOPQR",a="abcdefghijklmnopqrstuvwx";
-  return A[Math.floor(lon/20)]+A[Math.floor(lat/10)]+Math.floor((lon%20)/2)+Math.floor(lat%10)+a[Math.floor((lon%2)*12)]+a[Math.floor((lat%1)*24)];}
-function fromMaiden(s){s=s.trim();if(!/^[A-Ra-r]{2}\d{2}([A-Xa-x]{2})?$/.test(s))return null;s=s.toUpperCase();
-  let lon=(s.charCodeAt(0)-65)*20-180+(+s[2])*2, lat=(s.charCodeAt(1)-65)*10-90+(+s[3]);
-  if(s.length===6){lon+=(s.charCodeAt(4)-65)/12+1/24;lat+=(s.charCodeAt(5)-65)/24+1/48;}else{lon+=1;lat+=.5;}
-  return {lat,lon};}
-const fmtLat = v => Math.abs(v).toFixed(2)+"°"+(v>=0?"N":"S");
-const fmtLon = v => Math.abs(v).toFixed(2)+"°"+(v>=0?"E":"O");
-const baseCall = c => c.split("-")[0].replace(/[^A-Z0-9\/]/gi,"");
-function compass(az){return["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"][Math.round(az/22.5)%16];}
-
-/* Sol: posición aproximada (precisión ~0.01°, de sobra para terminador y visibilidad) */
-function sunInfo(d){
-  const n = d.getTime()/86400000 + 2440587.5 - 2451545.0;
-  const L=(280.460+0.9856474*n)%360, g=(357.528+0.9856003*n)*RAD;
-  const lam=(L+1.915*Math.sin(g)+0.020*Math.sin(2*g))*RAD, eps=(23.439-0.0000004*n)*RAD;
-  const ra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam)), dec=Math.asin(Math.sin(eps)*Math.sin(lam));
-  const gmst=(280.46061837+360.98564736629*n)%360;
-  let lon=(ra*DEG-gmst)%360; if(lon>180)lon-=360; if(lon<-180)lon+=360;
-  return {lat:dec*DEG, lon, eci:[Math.cos(lam),Math.cos(eps)*Math.sin(lam),Math.sin(eps)*Math.sin(lam)]};
-}
-function angDist(a1,o1,a2,o2){a1*=RAD;a2*=RAD;const dl=(o2-o1)*RAD;return Math.acos(Math.min(1,Math.max(-1,Math.sin(a1)*Math.sin(a2)+Math.cos(a1)*Math.cos(a2)*Math.cos(dl))))*DEG;}
-function sunElev(lat,lon,d){const s=sunInfo(d);return 90-angDist(lat,lon,s.lat,s.lon);}
-function sunlit(posEci,d){const s=sunInfo(d).eci;const dot=posEci.x*s[0]+posEci.y*s[1]+posEci.z*s[2];
-  if(dot>0)return true;const px=posEci.x-dot*s[0],py=posEci.y-dot*s[1],pz=posEci.z-dot*s[2];return Math.hypot(px,py,pz)>RE;}
-
-/* ===================== ESTADO ===================== */
-const S = {
-  obs: store.get("obs") || {lat:40.4168,lon:-3.7038,label:"IN80dk (Madrid)"},
-  balloons: [], tracks:{}, usingSnap:true, loadedAt:null,
-  sats: [], selSat: 25544, showLow:false,
-  k:1, sel:null
-};
-
-function loadSnapshot(){
-  S.balloons = SNAP_BALLOONS.map(r=>({call:r[0],t:new Date(r[1]),lat:r[2],lon:r[3],alt:r[4],comment:r[5],sw:r[6]}));
-  S.tracks = {}; S.usingSnap = true; S.loadedAt = new Date(SNAP_TIME);
-}
-function srcKind(sw,comment){sw=(sw||"").toLowerCase();const c=(comment||"").toLowerCase();
-  if(/wspr|sp0lnd|twits|traquito|lu7aa|goltech/.test(sw)||/wspr/.test(c))return["WSPR","p-wspr"];
-  if(/horus|4fsk/.test(sw))return["4FSK","p-4fsk"];
-  return["APRS","p-aprs"];}
-
-/* SondeHub JSON pegado */
-function parseSondeHub(txt){
-  let j; try{j=JSON.parse(txt)}catch(e){throw new Error("No es JSON válido. Copia la página completa, desde la primera { hasta la última }.");}
-  const out=[], tracks={};
-  for(const call of Object.keys(j)){
-    const v=j[call]; if(!v||typeof v!=="object")continue;
-    const recs=Object.values(v).filter(r=>r&&r.lat!=null&&r.lon!=null).map(r=>({t:new Date(r.datetime||r.time_received),lat:+r.lat,lon:+r.lon,alt:+(r.alt||0),comment:r.comment||"",sw:r.software_name||r.uploader_callsign||""})).filter(r=>!isNaN(r.t)&&isFinite(r.lat)&&isFinite(r.lon));
-    if(!recs.length)continue;
-    recs.sort((a,b)=>a.t-b.t);
-    const last=recs[recs.length-1];
-    out.push({call,...last}); if(recs.length>1)tracks[call]=recs.map(r=>[r.lon,r.lat]);
-  }
-  if(!out.length)throw new Error("No encontré telemetría con posiciones. ¿Es la respuesta de /amateur/telemetry?");
-  return {out,tracks};
-}
-
-/* TLE */
-function tleChecksumOK(l){if(l.length<69)return false;let s=0;for(let i=0;i<68;i++){const c=l[i];if(c>="0"&&c<="9")s+=+c;else if(c==="-")s+=1;}return s%10===+l[68];}
-function parseTLE(txt){
-  const L=txt.split(/\r?\n/).map(s=>s.replace(/\s+$/,"")).filter(s=>s.trim().length);
-  const res=[],bad=[];
-  for(let i=0;i<L.length;i++){
-    if(L[i].startsWith("1 ")&&L[i+1]&&L[i+1].startsWith("2 ")){
-      const name=(i>0&&!L[i-1].startsWith("2 ")&&!L[i-1].startsWith("1 "))?L[i-1].trim().replace(/^0 /,""):("NORAD "+L[i].slice(2,7).trim());
-      if(tleChecksumOK(L[i])&&tleChecksumOK(L[i+1]))res.push({name,l1:L[i],l2:L[i+1]});else bad.push(name);
-      i++;
-    }
-  }
-  return {res,bad};
-}
-function buildSats(list){
-  const out=[];
-  for(const t of list){
-    try{const rec=satellite.twoline2satrec(t.l1,t.l2);if(rec.error)continue;
-      const id=+t.l1.slice(2,7);
-      out.push({id,name:t.name,l1:t.l1,l2:t.l2,rec,epoch:new Date((rec.jdsatepoch-2440587.5)*86400000)});
-    }catch(e){}
-  }
-  return out;
-}
-
-/* ===================== MECÁNICA ORBITAL ===================== */
-function obsGd(){return {latitude:S.obs.lat*RAD,longitude:S.obs.lon*RAD,height:0.65};}
-function satState(sat,d,withLook=true){
-  const pv=satellite.propagate(sat.rec,d); if(!pv||!pv.position||typeof pv.position==="boolean")return null;
-  const gmst=satellite.gstime(d), gd=satellite.eciToGeodetic(pv.position,gmst);
-  const st={lat:gd.latitude*DEG,lon:satellite.degreesLong(gd.longitude),alt:gd.height,
-    vel:Math.hypot(pv.velocity.x,pv.velocity.y,pv.velocity.z),eci:pv.position};
-  if(withLook){const la=satellite.ecfToLookAngles(obsGd(),satellite.eciToEcf(pv.position,gmst));
-    st.az=la.azimuth*DEG; st.el=la.elevation*DEG; st.range=la.rangeSat;}
-  return st;
-}
-function elAt(sat,d){const s=satState(sat,d);return s?s.el:-90;}
-function rangeRate(sat,d){const a=satState(sat,d),b=satState(sat,new Date(d.getTime()+1000));return(a&&b)?b.range-a.range:0;}
-function computePasses(sat,start,hours){
-  const out=[], step=30000, end=start.getTime()+hours*3600000;
-  let t=start.getTime(), prev=elAt(sat,new Date(t)), cur=null;
-  if(prev>=0){cur={aos:new Date(t),inProg:true,max:prev,maxT:new Date(t)};cur.aosAz=satState(sat,cur.aos).az;}
-  const refine=(a,b,rising)=>{for(let i=0;i<12;i++){const m=(a+b)/2;const e=elAt(sat,new Date(m));if((e>=0)===rising)b=m;else a=m;}return new Date(b);};
-  for(t+=step;t<=end;t+=step){
-    const e=elAt(sat,new Date(t));
-    if(prev<0&&e>=0){const aos=refine(t-step,t,true);cur={aos,max:e,maxT:new Date(t),aosAz:satState(sat,aos).az};}
-    if(cur&&e>cur.max){cur.max=e;cur.maxT=new Date(t);}
-    if(prev>=0&&e<0&&cur){
-      let a=t-step,b=t;for(let i=0;i<12;i++){const m=(a+b)/2;if(elAt(sat,new Date(m))<0)b=m;else a=m;}
-      cur.los=new Date(a);cur.losAz=satState(sat,cur.los).az;cur.sat=sat;out.push(cur);cur=null;
-    }
-    prev=e;
-  }
-  return out;
-}
-function isVisiblePass(p){
-  if(p.sat.id!==25544)return false;
-  const d=p.maxT; if(sunElev(S.obs.lat,S.obs.lon,d)>-6)return false;
-  const s=satState(p.sat,d,false); return s&&sunlit(s.eci,d);
-}
-
-/* ===================== MAPA ===================== */
-let svg,gRoot,gNight,gLand,gTrack,gFoot,gObs,gBall,gSat,gLbl,proj,path,zoom,W=0,H=0,landGeo=null;
-function initMap(){
-  svg=d3.select("#map");
-  gRoot=svg.append("g");
-  gRoot.append("path").attr("class","grat").attr("id","grat");
-  gLand=gRoot.append("path").attr("class","land");
-  gNight=gRoot.append("g");
-  gNight.append("path").attr("class","night2");
-  gNight.append("path").attr("class","night");
-  gTrack=gRoot.append("g"); gFoot=gRoot.append("g");
-  gObs=gRoot.append("g"); gBall=gRoot.append("g"); gSat=gRoot.append("g"); gLbl=gRoot.append("g");
-  proj=d3.geoEquirectangular(); path=d3.geoPath(proj);
-  zoom=d3.zoom().scaleExtent([1,24]).on("zoom",ev=>{gRoot.attr("transform",ev.transform);S.k=ev.transform.k;rescale();});
-  svg.call(zoom).on("dblclick.zoom",null);
-  svg.on("click",ev=>{if(ev.target===svg.node()||ev.target.classList.contains("land")||ev.target.id==="grat")hideCard();});
-  $("#zin").onclick=()=>svg.transition().duration(250).call(zoom.scaleBy,1.6);
-  $("#zout").onclick=()=>svg.transition().duration(250).call(zoom.scaleBy,1/1.6);
-  $("#zme").onclick=()=>centerOn(S.obs.lon,S.obs.lat,Math.max(S.k,3));
-  $("#zworld").onclick=()=>fitWorld(true);
-  new ResizeObserver(()=>layout()).observe($("#mapwrap"));
-  layout();
-}
-function layout(){
-  const r=$("#mapwrap").getBoundingClientRect(); if(!r.width)return;
-  const first=!W, refit=first||Math.abs(r.width-W)>1; W=r.width; H=r.height;
-  svg.attr("viewBox",`0 0 ${W} ${H}`);
-  const s=W/(2*Math.PI); proj.scale(s).translate([W/2,W/4]);
-  zoom.translateExtent([[0,Math.min(0,W/4-H/2)],[W,Math.max(W/2,W/4+H/2)]]);
-  drawStatic(); drawDynamic(); drawBalloons();
-  if(refit)fitWorld(false,true);
-}
-function fitWorld(anim,first){
-  const k=Math.max(1,H/(W/2));
-  if(first&&k>1.15){centerOn(S.obs.lon,Math.max(-50,Math.min(55,S.obs.lat)),k,false);return;}
-  const t=d3.zoomIdentity.translate(W/2-W/2*k,H/2-W/4*k).scale(k);
-  (anim?svg.transition().duration(300):svg).call(zoom.transform,t);
-}
-function centerOn(lon,lat,k,anim=true){
-  const [x,y]=proj([lon,lat]); const t=d3.zoomIdentity.translate(W/2-x*k,H/2-y*k).scale(k);
-  (anim?svg.transition().duration(350):svg).call(zoom.transform,t);
-}
-function drawStatic(){
-  d3.select("#grat").attr("d",path(d3.geoGraticule10()));
-  if(landGeo)gLand.attr("d",path(landGeo));
-}
-function rescale(){
-  const k=S.k;
-  gBall.selectAll("circle.mk-b").attr("r",5/k);
-  gBall.selectAll("circle.hit").attr("r",14/k);
-  gSat.selectAll("rect.mk-s").each(function(){const s=(+this.dataset.s)/k;d3.select(this).attr("width",s).attr("height",s).attr("x",+this.dataset.x-s/2).attr("y",+this.dataset.y-s/2);});
-  gSat.selectAll("circle.hit").attr("r",14/k);
-  gObs.selectAll("circle.obs").attr("r",5/k);
-  gLbl.selectAll("text").attr("font-size",11/k).attr("dx",8/k).attr("dy",3.5/k)
-    .attr("display",function(){return this.classList.contains("b")&&k<2.2?"none":null;});
-}
-
-/* Decodificador TopoJSON mínimo */
-function topoFeature(topo,obj){
-  const tf=topo.transform, arcs=topo.arcs.map(a=>{let x=0,y=0;return a.map(p=>{if(tf){x+=p[0];y+=p[1];return[x*tf.scale[0]+tf.translate[0],y*tf.scale[1]+tf.translate[1]];}return[p[0],p[1]];});});
-  const arc=i=>i<0?arcs[~i].slice().reverse():arcs[i];
-  const line=ids=>{const pts=[];ids.forEach((i,k)=>{const a=arc(i);pts.push(...(k?a.slice(1):a));});return pts;};
-  const ring=ids=>{const r=line(ids);if(r.length&&(r[0][0]!==r[r.length-1][0]||r[0][1]!==r[r.length-1][1]))r.push(r[0]);return r;};
-  const geom=g=>{switch(g.type){
-    case"GeometryCollection":return{type:"GeometryCollection",geometries:g.geometries.map(geom)};
-    case"Polygon":return{type:"Polygon",coordinates:g.arcs.map(ring)};
-    case"MultiPolygon":return{type:"MultiPolygon",coordinates:g.arcs.map(p=>p.map(ring))};
-    case"LineString":return{type:"LineString",coordinates:line(g.arcs)};
-    case"MultiLineString":return{type:"MultiLineString",coordinates:g.arcs.map(line)};
-    default:return null;}};
-  return geom(obj);
-}
-/* Asegura el sentido correcto de los anillos para d3 (evita que la tierra "rellene" el mundo) */
-function fixWinding(g){
-  const polys=[];
-  const walk=x=>{if(!x)return;if(x.type==="GeometryCollection")x.geometries.forEach(walk);
-    else if(x.type==="Polygon")polys.push(x.coordinates);else if(x.type==="MultiPolygon")x.coordinates.forEach(p=>polys.push(p));};
-  walk(g);
-  const fixed=polys.map(p=>{const a=d3.geoArea({type:"Polygon",coordinates:p});return a>2*Math.PI?p.map(r=>r.slice().reverse()):p;});
-  return {type:"MultiPolygon",coordinates:fixed};
-}
-async function loadLand(){
-  const note=$("#mapnote");
-  try{
-    await loadScript("https://cdn.jsdelivr.net/npm/plotly.js@2.35.2/dist/plotly-geo-assets.js");
-    const tj=window.PlotlyGeoAssets&&window.PlotlyGeoAssets.topojson;
-    const w=tj&&(tj.world_110m||tj["world_110m"]);
-    if(w&&w.objects){const o=w.objects.land||w.objects.countries||w.objects.coastlines;landGeo=fixWinding(topoFeature(w,o));}
-  }catch(e){}
-  if(!landGeo){
-    try{const m=await import("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json/+esm");const w=m.default||m;landGeo=fixWinding(topoFeature(w,w.objects.land));}catch(e){}
-  }
-  if(landGeo){gLand.attr("d",path(landGeo));note.remove();}
-  else note.textContent="Contornos de los continentes no disponibles; la cuadrícula marca cada 10°.";
-}
-
-/* Globos en el mapa */
-function visibleBalloons(){return S.balloons.filter(b=>S.showLow||b.alt>=3000).sort((a,b)=>b.t-a.t);}
-function drawBalloons(){
-  if(!svg)return;
-  const now=Date.now(), list=visibleBalloons();
-  gTrack.selectAll("path.btrack").data(Object.entries(S.tracks).filter(([c])=>list.some(b=>b.call===c))).join("path")
-    .attr("class","btrack").attr("d",d=>path({type:"LineString",coordinates:d[1]}));
-  const g=gBall.selectAll("g.b").data(list,d=>d.call).join(en=>{const g=en.append("g").attr("class","b");
-      g.append("circle").attr("class","mk-b");g.append("circle").attr("class","hit");return g;});
-  g.each(function(d){const [x,y]=proj([d.lon,d.lat]);const s=d3.select(this);
-    s.select(".mk-b").attr("cx",x).attr("cy",y).classed("stale",now-d.t>6*3600e3);
-    s.select(".hit").attr("cx",x).attr("cy",y).on("click",ev=>{ev.stopPropagation();showBalloon(d);});});
-  drawLabels(); rescale();
-}
-function drawLabels(){
-  const items=[...visibleBalloons().map(b=>({k:"b",n:b.call,lon:b.lon,lat:b.lat})),...S.sats.filter(s=>s.now).map(s=>({k:"s",n:s.name,lon:s.now.lon,lat:s.now.lat}))];
-  gLbl.selectAll("text").data(items,d=>d.k+d.n).join("text").attr("class",d=>"lbl "+d.k)
-    .attr("x",d=>proj([d.lon,d.lat])[0]).attr("y",d=>proj([d.lon,d.lat])[1]).text(d=>d.n);
-}
-
-/* Satélites, terminador y observador */
-let lastTrack=0;
-function drawDynamic(){
-  if(!svg)return;
-  const now=new Date(), sun=sunInfo(now);
-  const anti=[sun.lon+180>180?sun.lon-180:sun.lon+180,-sun.lat];
-  gNight.select(".night").attr("d",path(d3.geoCircle().center(anti).radius(84)()));
-  gNight.select(".night2").attr("d",path(d3.geoCircle().center(anti).radius(90)()));
-  const [ox,oy]=proj([S.obs.lon,S.obs.lat]);
-  gObs.selectAll("circle.obs").data([0]).join("circle").attr("class","obs").attr("cx",ox).attr("cy",oy);
-  if(!S.sats.length)return;
-  for(const s of S.sats)s.now=satState(s,now);
-  const sel=S.sats.find(s=>s.id===S.selSat);
-  if(sel&&sel.now){
-    const ang=Math.acos(RE/(RE+sel.now.alt))*DEG;
-    gFoot.selectAll("path").data([0]).join("path").attr("class","foot").attr("d",path(d3.geoCircle().center([sel.now.lon,sel.now.lat]).radius(ang)()));
-    if(now-lastTrack>20000||gTrack.select("path.track").empty()||gTrack.attr("data-id")!=String(sel.id)){
-      lastTrack=+now; gTrack.attr("data-id",sel.id);
-      const pts=[];for(let m=-10;m<=100;m+=0.5){const st=satState(sel,new Date(+now+m*60000),false);if(st)pts.push([st.lon,st.lat]);}
-      gTrack.selectAll("path.track").data([pts]).join("path").attr("class","track").attr("d",d=>path({type:"LineString",coordinates:d}));
-    }
-  }
-  const g=gSat.selectAll("g.s").data(S.sats.filter(s=>s.now),d=>d.id).join(en=>{const g=en.append("g").attr("class","s");
-      g.append("rect").attr("class","mk-s");g.append("circle").attr("class","hit");return g;});
-  g.each(function(d){const [x,y]=proj([d.now.lon,d.now.lat]);const s=d3.select(this);const sz=d.id===S.selSat?11:8;
-    s.select("rect").attr("data-x",x).attr("data-y",y).attr("data-s",sz).classed("sel",d.id===S.selSat).classed("up",d.now.el>0)
-      .attr("transform",`rotate(45 ${x} ${y})`);
-    s.select(".hit").attr("cx",x).attr("cy",y).on("click",ev=>{ev.stopPropagation();selectSat(d.id,true);});});
-  drawLabels(); rescale();
-}
-
-/* Tarjetas */
-function showBalloon(b){
-  const [k,cls]=srcKind(b.sw,b.comment), c=$("#card");
-  c.className="on";
-  c.innerHTML=`<h3><span>${esc(b.call)} <span class="pill ${cls}">${k}</span></span><button class="x" type="button" aria-label="Cerrar">×</button></h3>
-  <dl><dt>Último dato</dt><dd>${hms(b.t)} UTC · ${ago(Date.now()-b.t)}</dd>
-  <dt>Posición</dt><dd>${fmtLat(b.lat)} ${fmtLon(b.lon)} · ${maiden(b.lat,b.lon)}</dd>
-  <dt>Altitud</dt><dd>${Math.round(b.alt).toLocaleString("es-ES")} m · FL${Math.round(b.alt*3.28084/100)}</dd>
-  <dt>Distancia</dt><dd>${Math.round(angDist(S.obs.lat,S.obs.lon,b.lat,b.lon)*111.19).toLocaleString("es-ES")} km de ti</dd>
-  ${b.comment?`<dt>Comentario</dt><dd>${esc(b.comment)}</dd>`:""}
-  <dt>Fuente</dt><dd>${esc(b.sw)}</dd>
-  <dt>Indicativo</dt><dd><a href="https://www.qrz.com/db/${encodeURIComponent(baseCall(b.call))}" target="_blank" rel="noopener">${esc(baseCall(b.call))} en QRZ</a></dd></dl>`;
-  c.querySelector(".x").onclick=hideCard;
-}
-function showSatCard(s){
-  const c=$("#card"), n=s.now; if(!n)return;
-  c.className="on sat";
-  const lit=sunlit(n.eci,new Date());
-  c.innerHTML=`<h3><span>${esc(s.name)}</span><button class="x" type="button" aria-label="Cerrar">×</button></h3>
-  <dl><dt>Subpunto</dt><dd>${fmtLat(n.lat)} ${fmtLon(n.lon)} · ${maiden(n.lat,n.lon).slice(0,4)}</dd>
-  <dt>Altitud</dt><dd>${Math.round(n.alt)} km · ${n.vel.toFixed(2)} km/s</dd>
-  <dt>Desde ti</dt><dd>Az ${n.az.toFixed(0)}° (${compass(n.az)}) · El ${n.el.toFixed(1)}° · ${Math.round(n.range)} km</dd>
-  <dt>Iluminación</dt><dd>${lit?"al sol":"en eclipse"}</dd></dl>`;
-  c.querySelector(".x").onclick=hideCard;
-  S.sel={type:"sat",id:s.id};
-}
-function hideCard(){$("#card").className="";S.sel=null;}
-
-/* ===================== PANELES ===================== */
-function renderBalloons(){
-  const now=Date.now(), list=visibleBalloons();
-  const fly=S.balloons.filter(b=>b.alt>=3000);
-  $("#nb").textContent=list.length;
-  $("#k-fly").textContent=fly.length;
-  $("#k-alt").textContent=fly.length?(fly.reduce((a,b)=>a+b.alt,0)/fly.length/1000).toFixed(1)+" km":"–";
-  $("#k-wspr").textContent=fly.filter(b=>srcKind(b.sw,b.comment)[0]==="WSPR").length;
-  $("#snapnote").innerHTML=S.usingSnap
-    ? `Instantánea de SondeHub del 20 nov 2026, 18:17 UTC (${ago(now-new Date(SNAP_TIME))}). El visor no puede descargar datos solo: pega datos frescos en la pestaña <b>Datos</b>.`
-    : `Datos pegados por ti a las ${lhm(S.loadedAt)} (${ago(now-S.loadedAt)}).`;
-  $("#blist").innerHTML=list.map(b=>{const [k,cls]=srcKind(b.sw,b.comment);const age=now-b.t;
-    const fr=age<3600e3?["p-fresh","activo"]:age<6*3600e3?["p-mid","reciente"]:["p-old","antiguo"];
-    return `<button class="row" type="button" data-call="${esc(b.call)}"><span class="t">${esc(b.call)} <span class="pill ${cls}">${k}</span><span class="pill ${fr[0]}">${fr[1]}</span></span>
-    <span class="r">${Math.round(b.alt).toLocaleString("es-ES")} m</span>
-    <span class="s">${maiden(b.lat,b.lon)} · ${fmtLat(b.lat)} ${fmtLon(b.lon)} · ${ago(age)}${b.comment?" · "+esc(b.comment):""}</span></button>`;}).join("")
-    || `<p class="note">No hay globos por encima de 3000 m en estos datos.</p>`;
-  $("#blist").querySelectorAll(".row").forEach(el=>el.onclick=()=>{const b=S.balloons.find(x=>x.call===el.dataset.call);
-    if(b){centerOn(b.lon,b.lat,Math.max(S.k,4));showBalloon(b);scrollMapIntoView();}});
-}
-function scrollMapIntoView(){if(window.innerWidth<980)$("#mapwrap").scrollIntoView({behavior:"smooth",block:"start"});}
-
-function freqHTML(s){
-  const f=FREQ[s.id], n=s.now;
-  const kind=f?f.kind:"tlm", pill=kind==="fm"?"p-fm":kind==="lin"?"p-lin":"p-tlm";
-  let dop="";
-  if(n&&f&&f.dl){
-    const rr=rangeRate(s,new Date());
-    const dl=f.dl*(1-rr/C), ul=f.ul?f.ul*(1+rr/C):null;
-    dop=`<tr><td>Bajada corregida</td><td><span class="big">${dl.toFixed(4)}</span> MHz <span style="color:var(--muted)">(${((dl-f.dl)*1000).toFixed(1)} kHz)</span></td></tr>
-    ${ul?`<tr><td>Subida a transmitir</td><td>${ul.toFixed(4)} MHz (${((ul-f.ul)*1000).toFixed(1)} kHz)</td></tr>`:""}
-    <tr><td>Velocidad radial</td><td>${rr>0?"+":""}${rr.toFixed(2)} km/s ${rr<0?"(acercándose)":"(alejándose)"}</td></tr>`;
-  }
-  const ageD=(Date.now()-s.epoch)/86400000;
-  return `<div class="freq"><h3>${esc(s.name)} <span class="pill ${pill}">${f?f.mode:"—"}</span>${n&&n.el>0?'<span class="pill p-up">sobre el horizonte</span>':""}</h3>
-  <table class="ftab">
-  ${n?`<tr><td>Desde ti</td><td>Az ${n.az.toFixed(0)}° ${compass(n.az)} · El ${n.el.toFixed(1)}° · ${Math.round(n.range)} km</td></tr>`:""}
-  ${(f?f.lines:[]).map(l=>`<tr><td>${l[0]}</td><td>${l[1]}</td></tr>`).join("")}
-  ${dop}
-  <tr><td>TLE</td><td>época ${s.epoch.toISOString().slice(0,10)} · ${ageD<1?"menos de 1 día":ageD.toFixed(1)+" días"}${ageD>14?' <span class="pill p-mid">actualiza</span>':""}</td></tr>
-  </table>${f&&f.note?`<p class="note" style="margin-bottom:0">${esc(f.note)}</p>`:""}</div>`;
-}
-function renderSats(){
-  $("#ns").textContent=S.sats.length;
-  const sel=S.sats.find(s=>s.id===S.selSat)||S.sats[0];
-  if(sel)$("#freqbox").innerHTML=freqHTML(sel);
-  const list=S.sats.filter(s=>s.now).slice().sort((a,b)=>b.now.el-a.now.el);
-  $("#slist").innerHTML=list.map(s=>{const f=FREQ[s.id];const n=s.now;const kind=f?f.kind:"tlm";
-    return `<button class="row${s.id===S.selSat?" sel":""}" type="button" data-id="${s.id}"><span class="t">${esc(s.name)} <span class="pill ${kind==="fm"?"p-fm":kind==="lin"?"p-lin":"p-tlm"}">${f?f.mode:"—"}</span>${n.el>0?'<span class="pill p-up">arriba</span>':""}</span>
-    <span class="r">El ${n.el.toFixed(0)}°</span>
-    <span class="s">Az ${n.az.toFixed(0)}° · ${Math.round(n.range).toLocaleString("es-ES")} km · alt ${Math.round(n.alt)} km · ${fmtLat(n.lat)} ${fmtLon(n.lon)}</span></button>`;}).join("");
-  $("#slist").querySelectorAll(".row").forEach(el=>el.onclick=()=>selectSat(+el.dataset.id,true));
-  if(S.sel&&S.sel.type==="sat"){const s=S.sats.find(x=>x.id===S.sel.id);if(s)showSatCard(s);}
-}
-function selectSat(id,focus){
-  S.selSat=id; lastTrack=0; drawDynamic(); renderSats();
-  const s=S.sats.find(x=>x.id===id);
-  if(focus&&s&&s.now){showSatCard(s);}
-}
-
-let passCache={key:"",list:[]};
-function renderPasses(force){
-  if(!S.sats.length)return;
-  const key=S.obs.lat.toFixed(3)+S.obs.lon.toFixed(3)+S.sats.map(s=>s.id+s.l1.slice(18,32)).join();
-  const now=new Date();
-  if(force||key!==passCache.key||now-passCache.at>15*60000){
-    let all=[];for(const s of S.sats)all=all.concat(computePasses(s,now,24));
-    all.sort((a,b)=>a.aos-b.aos); passCache={key,list:all,at:now};
-  }
-  const minel=+$("#minel").value, pf=$("#pfilter").value;
-  const list=passCache.list.filter(p=>p.los>now&&p.max>=minel&&(!pf||String(p.sat.id)===pf)).slice(0,60);
-  $("#plist").innerHTML=list.map(p=>{const live=p.aos<=now;const dur=Math.round((p.los-p.aos)/60000);
-    const f=FREQ[p.sat.id];const vis=isVisiblePass(p);
-    const cd=live?`en curso · LOS en ${Math.max(0,Math.round((p.los-now)/60000))} min`:`en ${fmtCount(p.aos-now)}`;
-    return `<div class="pass${live?" now":""}"><div class="when">${lhm(p.aos)}<small>${lday(p.aos)} · ${cd}</small></div>
-      <div class="who">${esc(p.sat.name)} ${f?`<span class="pill ${f.kind==="fm"?"p-fm":f.kind==="lin"?"p-lin":"p-tlm"}">${f.mode}</span>`:""}${vis?' <span class="pill p-vis">visible</span>':""}
-      <small>AOS ${compass(p.aosAz)} → máx ${lhm(p.maxT)} → LOS ${compass(p.losAz)} · ${dur} min</small></div>
-      <div class="elbar"><b>${p.max.toFixed(0)}°</b><i><u style="width:${Math.min(100,p.max/90*100)}%"></u></i></div></div>`;}).join("")
-    || `<p class="note">Ningún pase por encima de ${minel}° en las próximas 24 h.</p>`;
-}
-function fmtCount(ms){const m=Math.round(ms/60000);if(m<60)return m+" min";return Math.floor(m/60)+" h "+pad(m%60)+" min";}
-function fillPassFilter(){const sel=$("#pfilter"),v=sel.value;
-  sel.innerHTML='<option value="">Todos</option>'+S.sats.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");sel.value=v;}
-
-function renderObs(){
-  const l=S.obs.label||maiden(S.obs.lat,S.obs.lon);
-  $("#obslbl1").textContent=l; $("#obslbl2").textContent=l;
-  $("#obsin").value=S.obs.input||"";
-}
-function renderAge(){
-  const oldest=S.sats.length?Math.max(...S.sats.map(s=>(Date.now()-s.epoch)/86400000)):0;
-  $("#dataage").textContent=`${S.sats.length} satélites cargados · TLE más antiguo: ${oldest.toFixed(1)} días · ${S.balloons.length} estaciones de globo en memoria.`;
-}
-
-/* ===================== ENTRADAS ===================== */
-function setupInputs(){
-  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
-    document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
-    document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="p-"+b.dataset.p));
-    if(b.dataset.p==="pases")renderPasses();
-    store.set("tab",b.dataset.p);
-  });
-  const t=store.get("tab"); if(t){const b=document.querySelector(`.tabs button[data-p="${t}"]`);if(b)b.click();}
-  $("#showlow").onchange=e=>{S.showLow=e.target.checked;drawBalloons();renderBalloons();};
-  $("#minel").onchange=()=>renderPasses(); $("#pfilter").onchange=()=>renderPasses();
-  $("#obsset").onclick=()=>{
-    const v=$("#obsin").value.trim(), m=$("#obsmsg"); let o=fromMaiden(v);
-    if(!o){const p=v.split(/[ ,;]+/).map(Number);if(p.length===2&&p.every(isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)o={lat:p[0],lon:p[1]};}
-    if(!o){m.className="msg err";m.textContent="No lo reconozco. Escribe un locator como IN80dk o coordenadas como 40.42, -3.70.";return;}
-    S.obs={lat:o.lat,lon:o.lon,label:maiden(o.lat,o.lon),input:v}; store.set("obs",S.obs);
-    m.className="msg ok";m.textContent=`Estación en ${maiden(o.lat,o.lon)} (${fmtLat(o.lat)} ${fmtLon(o.lon)}).`;
-    renderObs(); drawDynamic(); renderSats(); renderPasses(true); centerOn(o.lon,o.lat,Math.max(S.k,3));
-  };
-  $("#obsin").onkeydown=e=>{if(e.key==="Enter")$("#obsset").click();};
-  $("#shload").onclick=()=>{
-    const m=$("#shmsg");
-    try{const {out,tracks}=parseSondeHub($("#shin").value);
-      S.balloons=out;S.tracks=tracks;S.usingSnap=false;S.loadedAt=new Date();
-      const fly=out.filter(b=>b.alt>=3000).length;
-      m.className="msg ok";m.textContent=`Cargadas ${out.length} estaciones, ${fly} en vuelo por encima de 3000 m.`;
-      $("#shin").value=""; drawBalloons(); renderBalloons(); renderAge();
-    }catch(e){m.className="msg err";m.textContent=e.message;}
-  };
-  $("#shreset").onclick=()=>{loadSnapshot();drawBalloons();renderBalloons();renderAge();$("#shmsg").className="msg ok";$("#shmsg").textContent="Instantánea restaurada.";};
-  $("#tleload").onclick=()=>{
-    const m=$("#tlemsg"); const {res,bad}=parseTLE($("#tlein").value);
-    if(!res.length){m.className="msg err";m.textContent=bad.length?`Ninguna línea pasó la suma de control (${bad.join(", ")}). Copia el TLE sin modificar.`:"No encontré líneas TLE (pares que empiecen por «1 » y «2 »).";return;}
-    const extra=store.get("tle")||[];
-    for(const r of res){const id=+r.l1.slice(2,7);const i=extra.findIndex(x=>+x.l1.slice(2,7)===id);if(i>=0)extra[i]=r;else extra.push(r);}
-    store.set("tle",extra); rebuildSats(extra);
-    m.className="msg ok";m.textContent=`${res.length} TLE válidos cargados${bad.length?`; ${bad.length} descartados por suma de control`:""}.`;
-    $("#tlein").value="";
-  };
-  $("#tlereset").onclick=()=>{store.set("tle",[]);rebuildSats([]);$("#tlemsg").className="msg ok";$("#tlemsg").textContent="TLE incluidos restaurados.";};
-}
-function rebuildSats(extra){
-  const base=parseTLE(TLE_TEXT).res;
-  const byId=new Map(base.map(t=>[+t.l1.slice(2,7),t]));
-  for(const e of extra||[]){const id=+e.l1.slice(2,7);const old=byId.get(id);
-    if(old){byId.set(id,{...e,name:old.name});}else if(byId.size<60)byId.set(id,e);}
-  S.sats=buildSats([...byId.values()]);
-  fillPassFilter(); drawDynamic(); renderSats(); renderPasses(true); renderAge();
-}
-
-/* ===================== ARRANQUE ===================== */
-function loadScript(src){return new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.async=true;s.onload=ok;s.onerror=()=>ko(new Error(src));document.head.appendChild(s);});}
-async function loadAny(srcs){for(const s of srcs){try{await loadScript(s);return true;}catch(e){}}return false;}
-
-function tickClock(){const d=new Date();$("#utc").textContent=hms(d);$("#loc").textContent=d.toLocaleTimeString("es-ES",{hour12:false});}
-
-(async function(){
-  tickClock(); setInterval(tickClock,1000);
-  loadSnapshot(); renderObs(); setupInputs(); renderBalloons();
-  const okD3=await loadAny(["https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js","https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"]);
-  if(!okD3){$("#mapnote").textContent="No se pudo cargar la librería del mapa. Recarga la página.";return;}
-  initMap(); loadLand();
-  const okSat=await loadAny(["https://cdnjs.cloudflare.com/ajax/libs/satellite.js/4.1.4/satellite.min.js","https://cdn.jsdelivr.net/npm/satellite.js@4.1.4/dist/satellite.min.js"]);
-  if(okSat&&window.satellite){rebuildSats(store.get("tle")||[]);}
-  else{$("#freqbox").innerHTML='<p class="note warn">No se pudo cargar el motor orbital (satellite.js). Recarga la página.</p>';}
-  setInterval(()=>{drawDynamic();if($("#p-sats").classList.contains("on"))renderSats();},1000);
-  setInterval(()=>{renderBalloons();drawBalloons();if($("#p-pases").classList.contains("on"))renderPasses();},30000);
-})();
-</script>
+<dialog id="seg" aria-label="Seguimiento de satélite"></dialog>
+<div id="aviso" role="status" aria-live="polite"></div>
+<noscript>PicoRadar necesita JavaScript para calcular las órbitas.</noscript>
 </body>
 </html>

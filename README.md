@@ -1,36 +1,65 @@
 # PicoRadar
 
-Web para radioaficionados que muestra en un mapa del mundo los **picoglobos** (APRS, WSPR, Horus 4FSK) y los **satélites amateur**: posición en vivo, acimut y elevación desde tu estación, frecuencias con corrección Doppler y próximos pases.
+Web para radioaficionados con los **picoglobos** y los **satélites de aficionado** en vivo: https://unimakers-epse.github.io/picoradar/
 
-Es un único archivo `index.html`, sin compilar ni instalar nada.
+No hay que compilar ni instalar nada: son archivos estáticos.
 
-## Funciones
+## Qué hace
 
-- Mapa con zoom, franja de día y noche, traza y huella del satélite seleccionado.
-- Órbitas calculadas en el navegador con SGP4 (satellite.js), actualizadas cada segundo.
-- Pases de las próximas 24 h, con filtro de elevación mínima y marca de pases visibles de la ISS.
-- Lista de globos con locator, altitud, antigüedad del dato y enlace a QRZ.
-- Estación configurable con locator Maidenhead o coordenadas.
-- Carga manual de datos frescos: JSON de SondeHub y TLE de CelesTrak o AMSAT (con comprobación de la suma de control).
+- **Mapa** plano o globo 3D, con día y noche reales, luces de ciudades, línea gris, órbita y cobertura del satélite elegido.
+- **Globos** de SondeHub Amateur actualizados cada 2 minutos: altitud, velocidad, rumbo, historial de 3 días y deriva prevista para 24 horas.
+- **WSPR**: busca un globo U4B o Traquito por indicativo y canal (20 metros) y descodifica su telemetría.
+- **Satélites**: posición cada segundo, frecuencias con Doppler y si alguien los ha oído hoy según AMSAT.
+- **Pases** de 24 horas, o de 5 días para un solo satélite, con tabla minuto a minuto, avisos y exportación al calendario.
+- **QSO**: con el locator de otra estación, muestra cuándo veis los dos el mismo satélite.
+- **Cielo**: diagrama polar en directo con satélites, Sol y Luna.
+- **Seguimiento** a pantalla completa: acimut, elevación y Doppler en grande, colores para pleno sol y apuntado con la brújula del móvil.
+- Funciona **sin cobertura** con los últimos datos descargados y se puede instalar en el móvil.
 
-## Publicarla en GitHub Pages
+## De dónde salen los datos
 
-1. Sube el contenido de esta carpeta a un repositorio nuevo.
-2. Ve a **Settings → Pages**, elige **Deploy from a branch**, rama `main` y carpeta `/ (root)`.
-3. En un par de minutos estará en `https://TU_USUARIO.github.io/NOMBRE_DEL_REPO/`.
+| Dato | Fuente | Cada cuánto |
+|---|---|---|
+| Globos | [SondeHub Amateur](https://amateur.sondehub.org/) | 2 min |
+| Órbitas | [CelesTrak](https://celestrak.org/), formato OMM en CSV | 6 h |
+| Actividad | [AMSAT Status](https://status.amsat.org/) | 15 min |
+| Transmisores | [SatNOGS DB](https://db.satnogs.org/), copia en `datos/satnogs.json` | a mano |
+| WSPR | [wspr.live](https://wspr.live/) | al buscar |
+| Viento | [Open-Meteo](https://open-meteo.com/) | al prever una deriva |
 
-También puedes abrir `index.html` directamente en el navegador.
+CelesTrak dejó de servir TLE en julio de 2026, cuando se agotaron los números de catálogo de 5 cifras. Por eso se usa OMM. Además bloquea a quien pide datos más de una vez cada 2 horas: no bajes ese límite en `js/datos.js`.
 
-## Estado de los datos
+## Archivos
 
-- Los globos que trae el archivo son una instantánea de SondeHub del 20‑11‑2026. Para verlos en vivo, pega el JSON de `https://api.v2.sondehub.org/amateur/telemetry?duration=3h` en la pestaña **Datos**.
-- Los TLE incluidos tienen época de noviembre de 2026; conviene actualizarlos desde la pestaña **Datos**.
-- Las frecuencias son de referencia. Comprueba en [AMSAT Live Status](https://www.amsat.org/status/) si un satélite está activo antes de transmitir.
+```
+index.html            estructura de la página
+css/app.css           diseño
+js/app.js             arranque, paneles y reloj
+js/catalogo.js        ★ satélites y frecuencias: se edita a mano ★
+js/datos.js           descargas, WSPR y deriva
+js/orbita.js          SGP4, pases, Doppler, Sol y Luna
+js/mapa.js            mapa plano y globo 3D
+js/globos.js          panel de globos
+js/cielo.js           diagrama polar
+js/seguimiento.js     pantalla de seguimiento
+js/vendor/libs.js     d3-geo, topojson-client y satellite.js en un archivo
+sw.js                 copia para usarla sin cobertura
+datos/                costas, órbitas de reserva y transmisores
+herramientas/         programa que renueva esos archivos de reserva
+```
 
-La próxima versión descargará los datos sola desde SondeHub, wspr.live y CelesTrak. El plan completo está en [`docs/HANDOFF.md`](docs/HANDOFF.md).
+Para probarla en tu ordenador hace falta un servidor, porque el navegador no deja cargar módulos desde un archivo suelto:
 
-## Fuentes de datos
+```
+python3 -m http.server
+```
 
-[SondeHub Amateur](https://amateur.sondehub.org/) · [AMSAT](https://www.amsat.org/) · [CelesTrak](https://celestrak.org/) · [SatNOGS](https://network.satnogs.org/)
+y abre http://localhost:8000.
 
-Librerías: [d3](https://d3js.org/) · [satellite.js](https://github.com/shashwatak/satellite-js) · contornos Natural Earth (vía plotly geo assets / world-atlas).
+## Antes de transmitir
+
+Las frecuencias vienen de las listas de AMSAT de diciembre (FM) y febrero (lineales) de 2026. Las que no están confirmadas lo indican en su ficha. Comprueba siempre en [AMSAT Status](https://status.amsat.org/) si el satélite está activo.
+
+## Créditos
+
+Código de terceros: [d3-geo](https://github.com/d3/d3-geo) y [topojson-client](https://github.com/topojson/topojson-client) (ISC), [satellite.js](https://github.com/shashwatak/satellite-js) (MIT). Letras Chakra Petch e IBM Plex (OFL). Tierra: NASA Blue Marble (dominio público). Luces nocturnas a partir de [GeoNames](https://www.geonames.org/) (CC BY 4.0). Costas de Natural Earth. SatNOGS DB se publica con licencia CC BY-SA 4.0 y Open-Meteo con CC BY 4.0.
